@@ -253,9 +253,23 @@ export function GameCanvas() {
   }, []);
 
   useEffect(() => {
+    const resetInput = () => {
+      keysRef.current = {};
+      moveTimerRef.current = 0;
+    };
+    const unsubscribe = useGameStore.subscribe((state, previous) => {
+      if (state.dialogue !== previous.dialogue || state.videoUrl !== previous.videoUrl) {
+        resetInput();
+      }
+    });
+    const handleVisibilityChange = () => {
+      if (document.hidden) resetInput();
+    };
     const handleKeyDown = (e: KeyboardEvent) => {
-      keysRef.current[e.key] = true;
       const store = useGameStore.getState();
+      if (!store.dialogue && !store.videoUrl && !e.repeat) {
+        keysRef.current[e.key] = true;
+      }
       if ((e.key === ' ' || e.key === 'Enter') && !store.dialogue) {
         e.preventDefault();
         tryInteract();
@@ -276,9 +290,15 @@ export function GameCanvas() {
     const handleKeyUp = (e: KeyboardEvent) => { keysRef.current[e.key] = false; };
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', resetInput);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
+      unsubscribe();
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', resetInput);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      resetInput();
     };
   }, []);
 
